@@ -72,6 +72,7 @@ bool followThroughPenalty = false;
 float baseAx = 0.0f, baseAy = 0.0f, baseAz = 1.0f;
 float imuJitterX = 0.0f, imuJitterY = 0.0f;
 float currentShakeMag = 0.0f;
+float calmPeakTime = 2.5f;
 
 // Keyboard edge-detection helpers
 bool prevAnyKey = false;
