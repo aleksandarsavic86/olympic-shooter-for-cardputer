@@ -498,24 +498,28 @@ canvas.print("FOLLOW THRU");
 }
 }
 void updateAndDrawGameplay() {
-unsigned long now = millis();
-float elapsedSec = (now - roundStartTime) / 1000.0f;
-float remainingSec = 30.0f - elapsedSec;
-if (remainingSec < 0.0f) remainingSec = 0.0f;
-updateIMU();
-if (shotPhase == SHOT_READY) {
-// Dot waits at the top of the target until trigger key is pressed
-dotX = TARGET_CX + imuJitterX * 0.25f;
-dotY = 8.0f + imuJitterY * 0.25f;
-if (remainingSec <= 0.0f) {
-fireShot(true);
-} else if (keyJustPressed) {
-shotPhase = SHOT_LOWERING;
-holdStartTime = now;
-calibrateIMU(); // Lock neutral hand posture at trigger take-up
-M5Cardputer.Speaker.tone(600, 15);
-}
-}
+  unsigned long now = millis();
+  float elapsedSec = (now - roundStartTime) / 1000.0f;
+  float remainingSec = 30.0f - elapsedSec;
+  if (remainingSec < 0.0f) remainingSec = 0.0f;
+
+  updateIMU();
+
+  if (shotPhase == SHOT_READY) {
+    // Dot waits at the top of the target until trigger key is pressed
+    dotX = TARGET_CX + imuJitterX * 0.25f;
+    dotY = 8.0f + imuJitterY * 0.25f;
+
+    if (remainingSec <= 0.0f) {
+      fireShot(true);
+    } else if (keyJustPressed) {
+      shotPhase = SHOT_LOWERING;
+      holdStartTime = now;
+      calmPeakTime = random(200, 301) / 100.0f; // <-- ADD THIS LINE (2.00s to 3.00s)
+      calibrateIMU(); // Lock neutral hand posture at trigger take-up
+      M5Cardputer.Speaker.tone(600, 15);
+    }
+  }
 else if (shotPhase == SHOT_LOWERING) {
 // Red dot lowers smoothly down to the center bullseye
 float lowerDuration = 0.65f;
@@ -534,24 +538,38 @@ fireShot(true);
 fireShot(false);
 }
 }
-else if (shotPhase == SHOT_AIMING) {
-float holdSec = (now - holdStartTime) / 1000.0f;
-float aimHoldSec = holdSec - 0.65f;
-if (aimHoldSec < 0.0f) aimHoldSec = 0.0f;
-// Tension oscillation grows progressively worse the longer the player holds
-float tensionAmp = 1.2f + powf(aimHoldSec, 1.55f) * 1.45f;
-if (tensionAmp > 38.0f) tensionAmp = 38.0f;
-float t = now / 1000.0f;
-float oscX = sinf(t * 5.3f) * tensionAmp * 0.65f + cosf(t * 11.7f) * tensionAmp * 0.35f;
-float oscY = cosf(t * 4.7f) * tensionAmp * 0.65f + sinf(t * 13.1f) * tensionAmp * 0.35f;
-dotX = TARGET_CX + oscX + imuJitterX;
-dotY = TARGET_CY + oscY + imuJitterY;
-if (remainingSec <= 0.0f) {
-fireShot(true);
-} else if (keyJustReleased) {
-fireShot(false);
-}
-}
+ else if (shotPhase == SHOT_AIMING) {
+    float holdSec = (now - holdStartTime) / 1000.0f;
+    float aimHoldSec = holdSec - 0.65f;
+    if (aimHoldSec < 0.0f) aimHoldSec = 0.0f;
+
+    float tensionAmp = 1.0f;
+    if (aimHoldSec < calmPeakTime) {
+      // Phase 1: Heavy initial wobble settling down into your natural respiratory pause
+      float p = 1.0f - (aimHoldSec / calmPeakTime); // 1.0 -> 0.0
+      tensionAmp = 1.0f + (p * p) * 13.5f;
+    } else {
+      // Phase 2: Calm window passed — heartbeat & muscle fatigue build rapidly
+      float overHold = aimHoldSec - calmPeakTime;
+      tensionAmp = 1.0f + powf(overHold, 1.65f) * 2.4f;
+      if (tensionAmp > 38.0f) tensionAmp = 38.0f;
+    }
+
+    // Subtle heartbeat thump + breathing drift
+    float t = now / 1000.0f;
+    float oscX = sinf(t * 4.8f) * tensionAmp * 0.65f + cosf(t * 11.7f) * tensionAmp * 0.35f;
+    float oscY = cosf(t * 4.1f) * tensionAmp * 0.65f + sinf(t * 13.1f) * tensionAmp * 0.35f;
+
+    // Combine breathing/heartbeat oscillation with real-time Cardputer accelerometer shake
+    dotX = TARGET_CX + oscX + imuJitterX;
+    dotY = TARGET_CY + oscY + imuJitterY;
+
+    if (remainingSec <= 0.0f) {
+      fireShot(true);
+    } else if (keyJustReleased) {
+      fireShot(false);
+    }
+  }
 else if (shotPhase == SHOT_FOLLOWTHROUGH) {
 // Check if player jerks or shakes the Cardputer during the 0.85s follow-through window
 if (!lastShotTimeout && !followThroughPenalty && currentShakeMag > 0.28f) {
