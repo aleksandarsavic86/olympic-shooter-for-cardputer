@@ -608,13 +608,16 @@ canvas.setTextDatum(TL_DATUM);
 // Setup & Main Loop
 // -----------------------------------------------------------------------------
 void setup() {
-auto cfg = M5.config();
-M5Cardputer.begin(cfg, true);
-M5Cardputer.Display.setRotation(1);
-M5Cardputer.Display.setBrightness(180);
-canvas.createSprite(SCREEN_W, SCREEN_H);
-stateStartTime = millis();
+  auto cfg = M5.config();
+  M5Cardputer.begin(cfg, true);
+  M5Cardputer.Display.setRotation(1);
+  M5Cardputer.Display.setBrightness(180);
+
+  canvas.setColorDepth(8);
+  canvas.createSprite(SCREEN_W, SCREEN_H);
+  stateStartTime = millis();
 }
+
 void loop() {
 updateInputs();
 unsigned long now = millis();
